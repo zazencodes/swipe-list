@@ -2,6 +2,7 @@
 // swipe: command-line client for the Swipe List API.
 // Every command prints JSON on stdout. Failures print the API error JSON on
 // stderr and exit non-zero.
+import { COLOUR_NAMES } from "../shared/colours.ts";
 import { createWriteStream } from "node:fs";
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -34,7 +35,7 @@ const IMAGE_TYPES: Record<string, string> = {
 };
 
 const STATUSES = ["queued", "processing", "done", "failed"];
-const MEDIA = ["upload", "image", "video", "thumbnail", "screenshot"];
+const MEDIA = ["upload", "image", "video", "thumbnail", "screenshot", "archive"];
 
 interface Asset {
   id: number;
@@ -101,7 +102,8 @@ program
   .command("add <url>")
   .description("queue a link; the worker on your Mac pulls its media and describes it")
   .option("--note <text>", "what to pull and what you like about it, in your words")
-  .action(async (url, o) => print(await call("POST", "/items", { json: { url, note: o.note ?? "" } })));
+  .option("--page-capture", "require desktop and mobile screenshots, a scroll video and the capture ZIP")
+  .action(async (url, o) => print(await call("POST", "/items", { json: { url, note: o.note ?? "", require_page_capture: o.pageCapture } })));
 
 program
   .command("upload <files...>")
@@ -125,12 +127,13 @@ program
   .command("search [query]")
   .description("search the library (title, your note, description, tags, author, page text), best match first")
   .addOption(new Option("--status <status>").choices(STATUSES))
+  .addOption(new Option("--colour <family>", "filter by a saved media colour").choices(COLOUR_NAMES))
   .option("--tag <tag>")
   .addOption(new Option("--media <role>", "only items with this kind of file").choices(MEDIA))
   .option("--limit <n>", "default 50, max 200")
   .option("--offset <n>")
   .action(async (q, o) =>
-    print(await call("GET", "/items", { query: { q, status: o.status, tag: o.tag, media: o.media, limit: o.limit, offset: o.offset } })),
+    print(await call("GET", "/items", { query: { q, status: o.status, tag: o.tag, colour: o.colour, media: o.media, limit: o.limit, offset: o.offset } })),
   );
 
 program.command("show <id>").description("an item with every file (URLs are valid for one hour)").action(async (id) => print(await call("GET", `/items/${id}`)));

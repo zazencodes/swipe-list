@@ -21,6 +21,7 @@ const node = {
 };
 await build({ ...node, entryPoints: ["src/server/index.ts"], outfile: "dist/server.mjs" });
 await build({ ...node, entryPoints: ["src/server/admin.ts"], outfile: "dist/admin.mjs" });
+await build({ ...node, entryPoints: ["scripts/backfill-palettes.ts"], outfile: "dist/backfill-palettes.mjs" });
 await build({
   ...node,
   sourcemap: false,

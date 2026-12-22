@@ -9,7 +9,11 @@ public enum ItemStatus: String, Codable, CaseIterable, Sendable {
 
 /// What a stored file is: an upload, or media the worker pulled.
 public enum AssetRole: String, Codable, CaseIterable, Sendable {
-    case upload, image, video, thumbnail, screenshot
+    case upload, image, video, thumbnail, screenshot, archive
+}
+
+public enum ColourFamily: String, CaseIterable, Sendable {
+    case red, orange, yellow, green, teal, blue, purple, pink, brown, black, grey, white
 }
 
 public enum ItemKind: String, Codable, Sendable {
@@ -23,6 +27,7 @@ public struct Asset: Codable, Identifiable, Hashable, Sendable {
     public let sizeBytes: Int
     public let sourceUrl: String?
     public let caption: String
+    public let palette: [String: String]?
     public let position: Int
     /// Presigned by the server; valid for one hour.
     public let url: URL

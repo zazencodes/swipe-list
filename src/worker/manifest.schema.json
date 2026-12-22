@@ -19,7 +19,7 @@
         "required": ["file", "role", "source_url", "caption"],
         "properties": {
           "file": { "type": "string", "description": "path relative to the working directory, inside out/" },
-          "role": { "type": "string", "enum": ["image", "video", "thumbnail", "screenshot"] },
+          "role": { "type": "string", "enum": ["image", "video", "thumbnail", "screenshot", "archive"] },
           "source_url": { "type": "string" },
           "caption": { "type": "string" }
         }

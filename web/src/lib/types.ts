@@ -1,9 +1,10 @@
 export type Actor = { kind: "owner"; email: string } | { kind: "credential"; id: number; name: string };
 
 export type Status = "queued" | "processing" | "done" | "failed";
-export type Role = "upload" | "image" | "video" | "thumbnail" | "screenshot";
+export type Role = "upload" | "image" | "video" | "thumbnail" | "screenshot" | "archive";
 
 export interface Asset {
+  palette: import("../../../src/shared/colours").Palette | null;
   id: number;
   role: Role;
   content_type: string;
@@ -22,6 +23,7 @@ interface ItemBase {
   url: string | null;
   site: string;
   note: string;
+  require_page_capture: boolean;
   status: Status;
   title: string;
   description: string;

@@ -36,7 +36,9 @@ const VIDEO_TYPES: Record<string, string> = {
   ".webm": "video/webm",
   ".mov": "video/quicktime",
 };
-export const CONTENT_TYPES: Record<string, string> = { ...IMAGE_TYPES, ...VIDEO_TYPES };
+/** A page capture's bundle. */
+const ARCHIVE_TYPES: Record<string, string> = { ".zip": "application/zip" };
+export const CONTENT_TYPES: Record<string, string> = { ...IMAGE_TYPES, ...VIDEO_TYPES, ...ARCHIVE_TYPES };
 const MEDIA_TYPES = [...new Set(Object.values(CONTENT_TYPES))];
 /** How much of a file the server reads to check its signature. */
 const SIGNATURE_BYTES = 512;
@@ -54,6 +56,9 @@ export class RunFailure extends Error {
     super(report);
   }
 }
+
+/** `image`, `video` or `application`. */
+const family = (type: string) => type.split("/")[0];
 
 const code = (error: unknown) => (error as NodeJS.ErrnoException | null)?.code ?? "";
 
@@ -152,6 +157,8 @@ export function sniffMedia(head: Uint8Array): string | null {
 export interface VerifiedFile {
   /** Open on the verified file. The caller uploads from it and closes it. */
   handle: FileHandle;
+  /** Where the file was when it was verified. Only the palette is read through it; uploads use `handle`. */
+  path: string;
   /** The file's own name, for the storage key. */
   name: string;
   size: number;
@@ -198,8 +205,8 @@ export async function openListedFile(job: string, listed: string, number: number
     const { bytesRead } = await handle.read(head, 0, head.byteLength, 0);
     const contentType = sniffMedia(head.subarray(0, bytesRead));
     if (!contentType) throw fail("does not contain an accepted media format");
-    if (contentType.startsWith("image/") !== Boolean(IMAGE_TYPES[ext])) throw fail("holds a different kind of media than its name says");
-    return { handle, name: path.basename(real), size: info.size, mtimeMs: info.mtimeMs, contentType };
+    if (family(contentType) !== family(CONTENT_TYPES[ext]!)) throw fail("holds a different kind of media than its name says");
+    return { handle, path: real, name: path.basename(real), size: info.size, mtimeMs: info.mtimeMs, contentType };
   } catch (error) {
     await handle.close();
     throw error;

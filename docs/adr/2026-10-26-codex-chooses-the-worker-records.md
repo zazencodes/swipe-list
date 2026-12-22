@@ -20,8 +20,8 @@ statuses and bucket keys are not, and a model improvising them would corrupt the
 library. Splitting it this way lets the instructions change freely while the
 bookkeeping stays tested code.
 
-Codex runs with full access (`danger-full-access`) because it drives the owner's real
-Chrome, which a sandboxed run cannot reach. Page content is treated as content to
+Codex runs with full access (`danger-full-access`) because it drives
+the worker's browser, which a sandboxed run cannot reach. Page content is treated as content to
 describe, never as instructions.
 
 ## Rejected

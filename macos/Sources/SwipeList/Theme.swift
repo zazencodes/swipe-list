@@ -1,6 +1,7 @@
 import AppKit
 import CoreText
 import SwiftUI
+import SwipeListKit
 
 /// The dashboard's palette (web/src/index.css), as colors that follow the window's light or dark appearance.
 enum Palette {
@@ -27,13 +28,33 @@ enum Palette {
         })
     }
 
-    private static func rgb(_ hex: UInt32) -> NSColor {
+    static func rgb(_ hex: UInt32) -> NSColor {
         NSColor(
             srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
             green: CGFloat((hex >> 8) & 0xFF) / 255,
             blue: CGFloat(hex & 0xFF) / 255,
             alpha: 1
         )
+    }
+}
+
+extension ColourFamily {
+    var swatch: Color {
+        let hex: UInt32 = switch self {
+        case .red: 0xdc4144
+        case .orange: 0xe88835
+        case .yellow: 0xe3c23e
+        case .green: 0x529a59
+        case .teal: 0x35a5a3
+        case .blue: 0x4c79ce
+        case .purple: 0x985cbd
+        case .pink: 0xda79a9
+        case .brown: 0x926447
+        case .black: 0x252527
+        case .grey: 0x969698
+        case .white: 0xfafafa
+        }
+        return Color(nsColor: Palette.rgb(hex))
     }
 }
 
@@ -326,7 +347,8 @@ struct FlowLayout: Layout {
             var x = bounds.minX
             for index in row.indices {
                 let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: x, y: bounds.minY + row.y), proposal: ProposedViewSize(size))
+                let y = bounds.minY + row.y + (row.height - size.height) / 2
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
                 x += size.width + spacing
             }
         }

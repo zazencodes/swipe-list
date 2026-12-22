@@ -1,5 +1,6 @@
 // Saved inspiration: links the owner shared and images they uploaded, with the media the
 // worker pulled for them. Search runs on Postgres full-text search over `items.search`.
+import { COLOUR_NAMES, type Palette } from "../../shared/colours.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Db, Sql, Tx } from "../db.ts";
@@ -9,7 +10,7 @@ import { actorLabel, audit, type Actor } from "./actor.ts";
 import { matchesMediaType } from "./media.ts";
 
 export const STATUSES = ["queued", "processing", "done", "failed"] as const;
-export const ROLES = ["upload", "image", "video", "thumbnail", "screenshot"] as const;
+export const ROLES = ["upload", "image", "video", "thumbnail", "screenshot", "archive"] as const;
 export type Role = (typeof ROLES)[number];
 
 /** Media types the bucket accepts, and the extension each is stored under. */
@@ -19,6 +20,7 @@ export const MEDIA_TYPES: Record<string, string> = {
   "image/webp": ".webp",
   "image/gif": ".gif",
   "image/avif": ".avif",
+  "application/zip": ".zip",
   "video/mp4": ".mp4",
   "video/webm": ".webm",
   "video/quicktime": ".mov",
@@ -38,12 +40,14 @@ export const LinkCreateSchema = z
   .object({
     url: z.url({ protocol: /^https?$/ }),
     note: z.string().trim().default(""),
+    require_page_capture: z.boolean().default(false),
   })
   .strict();
 
 export const NoteSchema = z.string().trim().default("");
 
 export const ItemFilterSchema = z.object({
+  colour: z.enum(COLOUR_NAMES).optional(),
   q: z.string().trim().optional(),
   status: z.enum(STATUSES).optional(),
   tag: tag.optional(),
@@ -58,6 +62,7 @@ export interface ItemRow {
   url: string | null;
   site: string;
   note: string;
+  require_page_capture: boolean;
   status: (typeof STATUSES)[number];
   title: string;
   description: string;
@@ -76,6 +81,7 @@ export interface ItemRow {
 }
 
 export interface AssetRow {
+  palette: Palette | null;
   id: number;
   item_id: number;
   role: Role;
@@ -90,7 +96,7 @@ export interface AssetRow {
 
 /** Every items column except `search`, the generated full-text index, which is never returned. */
 export const ITEM_COLUMNS = [
-  "id", "kind", "url", "site", "note", "status", "title", "description", "tags", "author", "extracted_text",
+  "id", "kind", "url", "site", "note", "require_page_capture", "status", "title", "description", "tags", "author", "extracted_text",
   "attempts", "last_error", "run_id", "claimed_by", "claim_expires_at", "created_by", "created_at", "updated_at",
   "processed_at",
 ] as const;
@@ -132,7 +138,9 @@ async function summaryView(storage: Storage, item: ItemRow, assets: AssetRow[]) 
 
 async function assetsFor(db: Db, itemIds: number[]): Promise<Map<number, AssetRow[]>> {
   const rows = itemIds.length
-    ? await db<AssetRow[]>`select * from assets where item_id = any(${itemIds}::bigint[]) order by item_id, position`
+    ? await db<AssetRow[]>`
+      select id, item_id, role, storage_key, content_type, size_bytes, source_url, caption, position, created_at, palette
+      from assets where item_id = any(${itemIds}::bigint[]) order by item_id, position`
     : [];
   const byItem = new Map<number, AssetRow[]>();
   for (const row of rows) byItem.set(row.item_id, [...(byItem.get(row.item_id) ?? []), row]);
@@ -158,6 +166,8 @@ export async function listItems(db: Db, storage: Storage, filter: z.infer<typeof
     where (${q}::text is null or search @@ websearch_to_tsquery('english', ${q}))
       and (${filter.status ?? null}::text is null or status = ${filter.status ?? null})
       and (${filter.tag ?? null}::text is null or tags @> array[${filter.tag ?? null}]::text[])
+      and (${filter.colour ?? null}::text is null or exists (
+        select 1 from assets a where a.item_id = items.id and a.palette ? ${filter.colour ?? null}))
       and (${filter.media ?? null}::text is null or exists (
         select 1 from assets a where a.item_id = items.id and a.role = ${filter.media ?? null}))
   `;
@@ -192,8 +202,8 @@ export async function createLink(db: Db, actor: Actor, input: z.infer<typeof Lin
   }
   const site = new URL(input.url).hostname.replace(/^www\./, "");
   const [row] = await db<ItemRow[]>`
-    insert into items (kind, url, site, note, created_by)
-    values ('link', ${input.url}, ${site}, ${input.note}, ${actorLabel(actor)})
+    insert into items (kind, url, site, note, require_page_capture, created_by)
+    values ('link', ${input.url}, ${site}, ${input.note}, ${input.require_page_capture}, ${actorLabel(actor)})
     returning ${db(ITEM_COLUMNS)}
   `;
   await audit(db, actor, "create", "item", row!.id, { kind: "link", url: input.url });

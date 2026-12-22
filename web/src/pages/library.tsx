@@ -1,3 +1,4 @@
+import { COLOURS } from "../../../src/shared/colours";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ImagesIcon, ImageIcon, Loader2Icon, PlayIcon, SearchIcon, XIcon } from "lucide-react";
@@ -57,7 +58,7 @@ export function ItemCard({ item }: { item: ItemSummary }) {
         <p className="line-clamp-2 text-sm leading-snug font-medium">{item.title || item.url || "Untitled"}</p>
         <p className="mt-0.5 truncate font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
           {item.kind === "upload" ? "upload" : item.site}
-          {item.author && ` · ${item.author}`}
+          {item.media.archive ? " · Page capture" : item.author && ` · ${item.author}`}
         </p>
       </div>
     </Link>
@@ -68,6 +69,7 @@ export function LibraryPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const tag = params.get("tag") ?? undefined;
+  const colour = params.get("colour") ?? undefined;
   const media = (params.get("media") as Role | null) ?? undefined;
   const [draft, setDraft] = useState(q);
 
@@ -88,7 +90,7 @@ export function LibraryPage() {
     setParams(merged, { replace: true });
   }
 
-  const pages = useItemPages({ status: "done", q: q || undefined, tag, media }, PAGE);
+  const pages = useItemPages({ status: "done", q: q || undefined, tag, media, colour }, PAGE);
   const loaded = pages.data?.pages.flatMap((page) => page.items) ?? [];
   const total = pages.data?.pages[0]?.total ?? 0;
   const tags = useTags();
@@ -115,6 +117,19 @@ export function LibraryPage() {
           </Chip>
         ))}
       </div>
+
+      <fieldset className="flex flex-wrap items-center gap-1">
+        <legend className="eyebrow mb-1">Colour{colour && ` · ${colour}`}</legend>
+        <Chip active={!colour} onClick={() => update({ colour: undefined })}>All colours</Chip>
+        {Object.entries(COLOURS).map(([name, hex]) => (
+          <button key={name} type="button" aria-label={name} aria-pressed={colour === name} title={name}
+            onClick={() => update({ colour: colour === name ? undefined : name })}
+            className="grid size-8 place-items-center rounded-full">
+            <span style={{ backgroundColor: hex }} className={cn("size-5 rounded-full border border-black/20",
+              colour === name && "ring-2 ring-foreground ring-offset-2 ring-offset-background")} />
+          </button>
+        ))}
+      </fieldset>
 
       {(tags.data?.tags.length ?? 0) > 0 && (
         <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
@@ -144,8 +159,8 @@ export function LibraryPage() {
           ))}
         </div>
       ) : loaded.length === 0 ? (
-        <EmptyState icon={ImagesIcon} title={q || tag || media ? "Nothing matches" : "Nothing saved yet"}>
-          {q || tag || media ? (
+        <EmptyState icon={ImagesIcon} title={q || tag || media || colour ? "Nothing matches" : "Nothing saved yet"}>
+          {q || tag || media || colour ? (
             "Try fewer words or clear a filter."
           ) : (
             <>

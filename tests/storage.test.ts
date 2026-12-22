@@ -42,6 +42,7 @@ describe("storage upload integrity", () => {
     ["video/mp4", "000000106674797069736f6d00000000"],
     ["video/quicktime", "0000001466747970717420200000000071742020"],
     ["video/webm", "1a45dfa38b4282847765626d"],
+    ["application/zip", "504b0304"],
   ])("recognizes the %s container and rejects an empty prefix", (type, hex) => {
     expect(matchesMediaType(Buffer.from(hex, "hex"), type)).toBe(true);
     expect(matchesMediaType(new Uint8Array(), type)).toBe(false);

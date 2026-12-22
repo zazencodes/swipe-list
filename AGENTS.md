@@ -24,11 +24,12 @@ feature ships. What survives:
 | --- | --- |
 | Ingestion on the owner's Mac through Koyomi, polling a queue that is the `items` table | `docs/adr/2026-10-26-ingestion-runs-on-the-mac.md` |
 | Codex chooses what to pull; the worker script records it; uploads go through the queue too | `docs/adr/2026-10-26-codex-chooses-the-worker-records.md` |
-| X posts through the fxtwitter script, everything else through the owner's Chrome (no yt-dlp) | `docs/adr/2026-10-26-x-script-and-chrome.md` |
+| X posts through the fxtwitter script, everything else through the worker's own browser (no yt-dlp) | `docs/adr/2026-12-21-x-script-and-worker-browser.md` |
 | Neon is the one supported backend: records, search, files and auth in one project | `docs/adr/2026-10-26-everything-in-one-neon-project.md` |
 | Postgres full-text search, no embeddings yet | `docs/adr/2026-10-26-postgres-full-text-search.md` |
 | A tailnet-only dashboard and a public, credential-only agent API | `docs/adr/2026-10-26-private-dashboard-public-agent-api.md` |
 | Accepted risk: the worker runs with its macOS user's privileges | `docs/adr/2026-10-26-worker-runs-with-the-owners-privileges.md` |
+| A saved webpage is one item with a gallery and downloadable capture | `docs/adr/2026-11-21-single-page-captures.md` |
 | The Mac app signs in with a credential kept in the Keychain | `docs/adr/2026-11-18-mac-app-signs-in-with-a-keychain-credential.md` |
 | The Mac app plays videos in `AVPlayerView` | `docs/adr/2026-11-18-mac-app-plays-videos-in-avplayerview.md` |
 

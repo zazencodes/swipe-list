@@ -7,6 +7,7 @@ export interface ItemFilter {
   q?: string;
   status?: Status;
   tag?: string;
+  colour?: string;
   media?: Role;
   limit?: number;
 }

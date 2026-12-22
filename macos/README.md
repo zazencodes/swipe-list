@@ -1,6 +1,6 @@
 # Swipe List for macOS
 
-A native Mac app for a Swipe List inspiration library, in the style of its phone-first dashboard. Browse and search everything the worker has pulled, filter by media and tag, watch videos and open screenshots, add a link with a note on what to pull, upload screenshots, and keep an eye on the queue.
+A native Mac app for a Swipe List inspiration library, in the style of its phone-first dashboard. Browse and search everything the worker has pulled, filter by colour, media and tag, watch videos and open screenshots, add a link with a note on what to pull, upload screenshots, and keep an eye on the queue.
 
 Requires macOS 15 or later, the Xcode Command Line Tools, and a Swipe List server (see [the self-hosting guide](../docs/self-hosting.md)). The Mac app shares its library and processing queue with the iPhone dashboard and the `swipe` CLI.
 

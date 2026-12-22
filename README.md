@@ -32,15 +32,18 @@ tells you which saved references it drew on.
   dashboard. Records, files and sign-in live in one [Neon](https://neon.com)
   project.
 - **Phone dashboard:** add it to your home screen. Add a link with a note or
-  upload screenshots, browse and search the library, watch the queue, retry
+  upload screenshots, browse and search the library, filter it by colour, watch the queue, retry
   failures and delete items. `/add?url=<link>&note=<text>` opens the add form
   filled in, for share-sheet shortcuts. It is reachable only on your tailnet
   (Tailscale), and only your email can sign in.
 - **Worker:** runs on your Mac every 5 minutes (through
   [Koyomi](https://github.com/zazencodes/koyomi)). X posts go through a small
-  script that reads the public fxtwitter API; everything else goes through your
-  own logged-in Chrome, driven by Codex. Codex decides what to pull and writes
+  script that reads the public fxtwitter API; everything else goes through a
+  Chrome of the worker's own, driven by Codex with
+  [agent-browser](https://agent-browser.dev). Public content is retrieved anonymously. Codex decides what to pull and writes
   the description and tags; the worker script does the uploads and bookkeeping.
+- **Page captures:** tick **Require full page capture** (or `swipe add --page-capture`)
+  to save a webpage as desktop and mobile views, a scroll video and a ZIP.
 - **`swipe` CLI and the `inspo-swipe-list` skill:** for you and your agents:
   `swipe add`, `swipe upload`, `swipe search`, `swipe show`, `swipe download`.
   Your server serves both, so they always match it.
@@ -51,11 +54,11 @@ tells you which saved references it drew on.
 
 Follow [docs/self-hosting.md](docs/self-hosting.md). You need a Neon account
 (the Free plan is enough to start), a small Linux server, a domain, Tailscale,
-and for the worker a Mac with Codex, Chrome and FFmpeg.
+and for the worker a Mac with Codex, agent-browser and FFmpeg.
 
-**Security:** the worker runs Codex with full access to its macOS user and that
-user's logged-in Chrome, so a malicious page could try to steer it. Run it under
-a separate macOS user with its own Chrome profile. See
+**Security:** the worker runs Codex with full access to its macOS user and a browser
+that may be signed in to some sites, so a malicious page could try to steer it. Run it
+under a separate macOS user. See
 [the accepted-risk ADR](docs/adr/2026-10-26-worker-runs-with-the-owners-privileges.md).
 
 If you use [zstack](https://github.com/zazencodes/zstack), ask your agent to add

@@ -23,6 +23,7 @@ const RUN_ID = "0b0e4a52-6c6e-4d1c-9d3e-0a4b6f1c2d3e";
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]);
 const MP4 = Uint8Array.from("\0\0\0\x18ftypisom\0\0\0\0isommp42", (c) => c.charCodeAt(0));
+const ZIP = Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0]);
 const NOTE = "not media, and not for the API";
 
 let base: string;
@@ -81,11 +82,13 @@ describe("listed files", () => {
     await writeFile(path.join(run.job, "out", "x-1.jpg"), PNG);
     await writeFile(path.join(run.job, "out", "shots", "hero.png"), PNG);
     await writeFile(path.join(run.job, "out", "clip.mp4"), MP4);
-    const files = await openListedFiles(run.job, ["out/x-1.jpg", "out/shots/hero.png", "./out/clip.mp4"]);
+    await writeFile(path.join(run.job, "out", "page-capture.zip"), ZIP);
+    const files = await openListedFiles(run.job, ["out/x-1.jpg", "out/shots/hero.png", "./out/clip.mp4", "out/page-capture.zip"]);
     expect(files.map((f) => [f.name, f.contentType, f.size])).toEqual([
       ["x-1.jpg", "image/png", PNG.byteLength],
       ["hero.png", "image/png", PNG.byteLength],
       ["clip.mp4", "video/mp4", MP4.byteLength],
+      ["page-capture.zip", "application/zip", ZIP.byteLength],
     ]);
     await closeFiles(files);
   });
@@ -113,6 +116,8 @@ describe("listed files", () => {
     await writeFile(path.join(run.job, "out", "notes.png"), NOTE);
     await writeFile(path.join(run.job, "out", "clip.mp4"), JPEG);
     await writeFile(path.join(run.job, "out", "notes.txt"), NOTE);
+    await writeFile(path.join(run.job, "out", "zipped.png"), ZIP);
+    expect((await refusal("out/zipped.png")).report).toMatch(/different kind of media/);
     expect((await refusal("out/empty.png")).report).toMatch(/is empty/);
     expect((await refusal("out/notes.png")).report).toMatch(/accepted media format/);
     expect((await refusal("out/clip.mp4")).report).toMatch(/different kind of media/);

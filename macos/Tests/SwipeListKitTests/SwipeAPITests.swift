@@ -74,11 +74,12 @@ let detailJSON = """
 
     @Test func sendsOnlyTheFiltersThatAreSet() async throws {
         let api = try stubbedAPI { _, _ in (200, Data(#"{"items":[],"total":0}"#.utf8)) }
-        _ = try await api.items(ItemFilter(q: "glass edges", status: .done, tag: nil, media: .video, limit: 48, offset: 0))
+        _ = try await api.items(ItemFilter(q: "glass edges", status: .done, tag: nil, media: .video, colour: .purple, limit: 48, offset: 0))
         let url = try #require(StubProtocol.requests[0].0.url)
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!
-        #expect(query.map(\.name) == ["q", "status", "media", "limit", "offset"])
+        #expect(query.map(\.name) == ["q", "status", "media", "colour", "limit", "offset"])
         #expect(query.first?.value == "glass edges")
+        #expect(query.first { $0.name == "colour" }?.value == "purple")
     }
 
     @Test func encodesAPlusSoTheServerDoesNotReadASpace() async throws {
@@ -94,16 +95,18 @@ let detailJSON = """
         #expect(text.components(separatedBy: "\r\n").filter { $0.hasPrefix("Content-Type:") } == ["Content-Type: image/png"])
     }
 
-    @Test func addsALinkWithItsNote() async throws {
+    @Test(arguments: [false, true]) func addsALinkWithItsCapturePreference(_ required: Bool) async throws {
         let api = try stubbedAPI { _, _ in (201, Data(#"{"id":42,"kind":"link","status":"queued"}"#.utf8)) }
-        let created = try await api.addLink(url: "https://linear.app", note: "the hero")
+        let created = try await api.addLink(url: "https://linear.app", note: "the hero", requirePageCapture: required)
         #expect(created.id == 42)
         let (request, body) = StubProtocol.requests[0]
         #expect(request.httpMethod == "POST")
         #expect(request.url?.path == "/api/items")
         #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
-        let sent = try JSONSerialization.jsonObject(with: try #require(body)) as! [String: String]
-        #expect(sent == ["url": "https://linear.app", "note": "the hero"])
+        let sent = try JSONSerialization.jsonObject(with: try #require(body)) as! [String: Any]
+        #expect(sent["url"] as? String == "https://linear.app")
+        #expect(sent["note"] as? String == "the hero")
+        #expect(sent["require_page_capture"] as? Bool == required)
     }
 
     @Test func reportsTheExistingItemForADuplicateLink() async throws {

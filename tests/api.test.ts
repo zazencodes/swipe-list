@@ -14,6 +14,7 @@ const header = (type: string) => {
     "image/png": "89504e470d0a1a0a",
     "image/jpeg": "ffd8ffe0",
     "video/mp4": "000000146674797069736f6d000000006d703432",
+    "application/zip": "504b0304",
   };
   return Buffer.from(bytes[type]!, "hex");
 };
@@ -42,7 +43,11 @@ async function process(files: { name: string; type: string; role: string }[], ex
     tags: ["video", "product-launch"],
     author: "@someone",
     extracted_text: "Introducing Octopus OS",
-    assets: files.map((f, index) => ({ key: keys[index], role: f.role, source_url: null, caption: f.name })),
+    upload_palettes: claim.body.uploads.map((upload: { asset_id: number }) => ({ asset_id: upload.asset_id, palette: { red: "#dd2222" } })),
+    assets: files.map((f, index) => ({
+      key: keys[index], role: f.role, caption: f.name,
+      palette: f.role === "archive" ? undefined : { blue: "#2244cc" },
+    })),
     ...extra,
   });
   return { claim: claim.body, done, stagingKeys: keys };
@@ -82,7 +87,7 @@ describe("the queue", () => {
     expect((await h.worker.post("/queue/claim")).status).toBe(204);
     const created = await h.owner.post("/items", { url: "https://x.com/example/status/1/video/1", note: "the 3D effects" });
     expect(created.status).toBe(201);
-    expect(created.body).toMatchObject({ kind: "link", status: "queued", site: "x.com", note: "the 3D effects" });
+    expect(created.body).toMatchObject({ kind: "link", status: "queued", site: "x.com", note: "the 3D effects", require_page_capture: false });
     const dupe = await h.owner.post("/items", { url: "https://x.com/example/status/1/video/1" });
     expect(dupe.status).toBe(409);
     expect(dupe.body.error.details.item_id).toBe(created.body.id);
@@ -115,6 +120,10 @@ describe("the queue", () => {
     expect(found.body.items[0]).not.toHaveProperty("extracted_text");
     expect(found.body.items[0].preview.role).toBe("thumbnail");
     expect(found.body.items[0].media).toEqual({ video: 1, thumbnail: 1 });
+    expect(item.body.assets[0].palette).toEqual({ blue: "#2244cc" });
+    expect((await h.agent.get("/items?colour=blue&media=video&tag=product-launch")).body.total).toBe(1);
+    expect((await h.agent.get("/items?colour=red")).body.total).toBe(0);
+    expect((await h.agent.get("/items?colour=invalid")).status).toBe(400);
     expect((await h.agent.get("/items?q=watercolour")).body.items).toEqual([]);
     expect((await h.agent.get("/items?media=video")).body.total).toBe(1);
     expect((await h.agent.get("/items?tag=product-launch")).body.total).toBe(1);
@@ -165,6 +174,9 @@ describe("the queue", () => {
     await sweepWorkerFiles(h.sql, h.storage);
     expect(h.storage.objects.has(key)).toBe(true);
 
+    const fakeArchive = await h.worker.post(`${route}/complete`, { ...base, assets: [{ key, role: "archive" }] });
+    expect(fakeArchive.body.error.message).toMatch(/ZIP/);
+
     // The owner sees a fixed failure message. Diagnostic text stays on the worker.
     await h.storage.put(body.uploads[0].key, new Uint8Array([1]), "image/png");
     const failed = await h.worker.post(`/items/${created.body.id}/fail`, { run_id, error: "login wall" });
@@ -185,11 +197,38 @@ describe("the queue", () => {
     const firstKeys = [...h.storage.objects.keys()].filter((k) => k.startsWith(`items/${failedItem.id}/`));
 
     await h.owner.post(`/items/${failedItem.id}/retry`);
-    const second = await process([{ name: "mobile.png", type: "image/png", role: "screenshot" }]);
+    const second = await process([
+      { name: "mobile.png", type: "image/png", role: "screenshot" },
+      { name: "desktop.jpg", type: "image/jpeg", role: "screenshot" },
+      { name: "scroll.mp4", type: "video/mp4", role: "video" },
+      { name: "page.zip", type: "application/zip", role: "archive" },
+    ]);
+    expect(second.done.status).toBe(200);
+    const captures = await h.agent.get("/items?media=archive");
+    expect(captures.body.items[0]).toMatchObject({ id: failedItem.id, preview: { role: "screenshot" } });
     expect(second.claim.run_id).not.toBe(first.claim.run_id);
     const item = await h.agent.get(`/items/${failedItem.id}`);
-    expect(item.body.assets.map((a: { caption: string }) => a.caption)).toEqual(["mobile.png"]);
+    expect(item.body.assets.map((a: { caption: string }) => a.caption)).toEqual(["mobile.png", "desktop.jpg", "scroll.mp4", "page.zip"]);
     for (const key of firstKeys) expect(h.storage.objects.has(key)).toBe(false);
+  });
+
+  it("requires the capture bundle on every run of an opted-in link", async () => {
+    const { body: item } = await h.owner.post("/items", { url: "https://example.com/report", require_page_capture: true });
+    expect(item.require_page_capture).toBe(true);
+    const desktop = { name: "desktop.jpg", type: "image/jpeg", role: "screenshot" };
+    const incomplete = await process([desktop]);
+    expect(incomplete.claim.item.require_page_capture).toBe(true);
+    expect(incomplete.done.status).toBe(422);
+    expect(incomplete.done.body.error.message).toMatch(/page capture/);
+    await h.worker.post(`/items/${item.id}/fail`, { run_id: incomplete.claim.run_id, error: "capture incomplete" });
+    expect((await h.owner.post(`/items/${item.id}/retry`)).body.require_page_capture).toBe(true);
+    const complete = await process([
+      desktop,
+      { ...desktop, name: "mobile.jpg" },
+      { name: "scroll.mp4", type: "video/mp4", role: "video" },
+      { name: "page.zip", type: "application/zip", role: "archive" },
+    ]);
+    expect(complete.done.status).toBe(200);
   });
 
   it("re-queues an item whose lease expired, and fails it after three expired leases", async () => {
@@ -225,6 +264,7 @@ describe("uploads", () => {
     expect(done.status).toBe(200);
     const item = await h.owner.get(`/items/${created.body.id}`);
     expect(item.body.assets.map((a: { role: string }) => a.role)).toEqual(["upload", "upload"]);
+    expect((await h.agent.get("/items?colour=red&media=upload")).body.items.map((i: { id: number }) => i.id)).toEqual([created.body.id]);
   });
 
   it("rejects non-images and empty uploads", async () => {

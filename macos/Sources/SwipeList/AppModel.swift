@@ -42,6 +42,7 @@ enum ThemeChoice: String, CaseIterable, Identifiable {
 
     var draft = ""
     private(set) var query = ""
+    var colour: ColourFamily?
     var media: AssetRole?
     var tag: String?
     private(set) var items: [ItemSummary] = []
@@ -53,10 +54,10 @@ enum ThemeChoice: String, CaseIterable, Identifiable {
     private(set) var error: String?
     private var generation = 0
 
-    var isFiltered: Bool { !query.isEmpty || tag != nil || media != nil }
+    var isFiltered: Bool { !query.isEmpty || tag != nil || media != nil || colour != nil }
 
     private func filter(offset: Int) -> ItemFilter {
-        ItemFilter(q: query.isEmpty ? nil : query, status: .done, tag: tag, media: media, limit: Self.pageSize, offset: offset)
+        ItemFilter(q: query.isEmpty ? nil : query, status: .done, tag: tag, media: media, colour: colour, limit: Self.pageSize, offset: offset)
     }
 
     func commitSearch() {
@@ -108,6 +109,7 @@ enum ThemeChoice: String, CaseIterable, Identifiable {
         draft = ""
         query = ""
         media = nil
+        colour = nil
         tag = nil
         items = []
         total = 0
@@ -245,6 +247,16 @@ enum ThemeChoice: String, CaseIterable, Identifiable {
         tab = .library
         path = []
         searchRequests += 1
+    }
+
+    func showColour(_ colour: ColourFamily) {
+        library.draft = ""
+        library.commitSearch()
+        library.media = nil
+        library.tag = nil
+        library.colour = colour
+        tab = .library
+        path = []
     }
 
     func showTag(_ tag: String) {

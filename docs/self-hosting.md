@@ -28,17 +28,16 @@ Placeholders used throughout:
 - **A domain** where you can add a DNS record for `<api-domain>`.
 - **A Tailscale account** (free), with the Tailscale app on your phone.
 - **For the worker, a Mac** that is usually on, with:
-  - the [Codex CLI](https://github.com/openai/codex), signed in, and its Chrome
-    plugin connected to Chrome;
-  - Google Chrome, running, signed in to the sites you save from;
+  - the [Codex CLI](https://github.com/openai/codex), signed in;
+  - [agent-browser](https://agent-browser.dev) (`npm i -g agent-browser && agent-browser install`),
+    which gives the worker its own Chrome;
   - FFmpeg (`brew install ffmpeg`) and Node.js 24 or newer;
   - [Koyomi](https://github.com/zazencodes/koyomi), which runs the worker every 5 minutes.
 - **For the Mac app:** macOS 15 or later and the Xcode Command Line Tools.
 
-The worker runs Codex with full access to the Mac user it runs as and drives
-that user's logged-in Chrome. A web page could try to instruct it. Run the
-worker under a separate macOS user with its own Chrome profile, signed in only
-to the sites you save from. See
+The worker runs Codex with full access to the Mac user it runs as and drives its own
+Chrome. A web page could try to instruct it. Run the worker under a separate macOS
+user. The browser starts signed out and can stay that way for public media. See
 [the accepted-risk ADR](adr/2026-10-26-worker-runs-with-the-owners-privileges.md).
 
 ## 1. Get the code
@@ -206,8 +205,7 @@ swipe whoami
 On the Mac, as the user the worker runs as (see the warning under
 [What you need](#what-you-need)):
 
-1. **You:** sign in to Codex (`codex login`), install Codex's Chrome plugin and
-   connect it to Chrome, and sign in to the sites you save from in that Chrome.
+1. **You:** sign in to Codex (`codex login`).
 2. Get the code and sign in with a credential made for the worker (step 7, for
    example `mac-worker`):
 
@@ -223,6 +221,15 @@ On the Mac, as the user the worker runs as (see the warning under
    ```sh
    npm run -s worker
    swipe search --status done
+   ```
+
+   The worker's browser starts signed out and fetches public content anonymously.
+   A site login is optional and only relevant for content that requires authentication.
+   To give the worker access to such a site, open its browser while no item is processing:
+
+   ```sh
+   scripts/browser.sh https://www.example.com/login
+   scripts/browser.sh close
    ```
 
 4. Schedule it with Koyomi (set Koyomi up first, from its README):
@@ -268,7 +275,14 @@ curl -fsSL https://<api-domain>/install.sh -o /tmp/swipe-install.sh && sh /tmp/s
 cd macos && ./install.sh                                # the Mac app
 ```
 
-Read `CHANGELOG.md` first. A release that needs more than this says so there.
+Update the server before the worker. Read `CHANGELOG.md` first. A release that needs more than this says so there.
+
+Items saved before colour filters existed have no colours yet. To add them, install
+FFmpeg on the server and run once:
+
+```sh
+ssh <server> 'cd /opt/swipe-list && runuser -u swipe -- node --env-file=.env dist/backfill-palettes.mjs'
+```
 
 ## Remove
 

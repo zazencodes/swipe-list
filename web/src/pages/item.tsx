@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ArrowLeftIcon, ExternalLinkIcon, Loader2Icon, RotateCwIcon, Trash2Icon } from "lucide-react";
+import { ArrowLeftIcon, DownloadIcon, ExternalLinkIcon, Loader2Icon, PlayIcon, RotateCwIcon, Trash2Icon } from "lucide-react";
 import { ErrorMessage, StatusBadge, timeAgo } from "@/components/common";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,21 @@ function Media({ asset, poster }: { asset: Asset; poster?: string }) {
   );
 }
 
+function AssetPalette({ asset }: { asset: Asset }) {
+  if (!asset.palette) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {Object.entries(asset.palette).map(([name, hex]) => (
+        <Link key={name} to={`/?colour=${name}`} title={`Browse ${name}`}
+          className="flex items-center gap-1.5 rounded-full border px-2 py-1 font-mono text-xs">
+          <span className="size-3 rounded-full border border-black/20" style={{ backgroundColor: hex }} />
+          <span className="sr-only">{name} </span>{hex}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 function Gallery({ item }: { item: ItemDetail }) {
   // A thumbnail is the poster of the video it belongs to; show it as its own image only without a video.
   const videos = item.assets.filter((a) => a.role === "video");
@@ -31,10 +46,53 @@ function Gallery({ item }: { item: ItemDetail }) {
       {shown.map((asset) => (
         <figure key={asset.id} className="space-y-1.5">
           <Media asset={asset} poster={asset.role === "video" ? thumbnails[videos.indexOf(asset)]?.url : undefined} />
+          <AssetPalette asset={asset} />
           {asset.caption && <figcaption className="text-xs text-muted-foreground">{asset.caption}</figcaption>}
         </figure>
       ))}
     </div>
+  );
+}
+
+function PageCapture({ item, archive }: { item: ItemDetail; archive: Asset }) {
+  const views = item.assets.filter((asset) => asset.role !== "archive" && asset.role !== "thumbnail");
+  const [selected, select] = useState(0);
+  const asset = views[selected] ?? views[0];
+  return (
+    <section aria-label="Page capture" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-medium">Page capture</h2>
+        <Button variant="outline" size="sm" asChild>
+          <a href={archive.url} download><DownloadIcon /> Download ZIP</a>
+        </Button>
+      </div>
+      {asset && (
+        <>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Captured views">
+            {views.map((view, index) => (
+              <button
+                key={view.id}
+                type="button"
+                aria-label={view.caption || `View ${index + 1}`}
+                title={view.caption}
+                aria-pressed={asset.id === view.id}
+                onClick={() => select(index)}
+                className="grid h-11 w-14 place-items-center overflow-hidden rounded border bg-muted aria-pressed:ring-2 aria-pressed:ring-foreground aria-pressed:ring-offset-1"
+              >
+                {view.role === "video" ? <PlayIcon className="size-4" /> : <img src={view.url} alt="" className="size-full object-cover object-top" />}
+              </button>
+            ))}
+          </div>
+          <figure className="space-y-2">
+            <div className="mx-auto w-fit max-w-full [&_img]:max-h-[75svh] [&_img]:w-auto [&_img]:object-contain">
+              <Media asset={asset} poster={asset.role === "video" ? item.assets.find((a) => a.role === "screenshot")?.url : undefined} />
+            </div>
+            <AssetPalette asset={asset} />
+            <figcaption className="text-sm text-muted-foreground">{asset.caption}</figcaption>
+          </figure>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -93,10 +151,11 @@ export function ItemPage() {
     );
   }
   const data = item.data;
+  const archive = data.assets.find((asset) => asset.role === "archive");
   const busy = data.status === "queued" || data.status === "processing";
 
   return (
-    <article className="mx-auto max-w-3xl space-y-5">
+    <article className="mx-auto max-w-3xl space-y-5 wrap-anywhere">
       <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={() => history.back()}>
         <ArrowLeftIcon /> Back
       </Button>
@@ -125,7 +184,7 @@ export function ItemPage() {
         </p>
       )}
 
-      {data.assets.length > 0 && <Gallery item={data} />}
+      {archive ? <PageCapture key={data.id} item={data} archive={archive} /> : data.assets.length > 0 && <Gallery item={data} />}
 
       {data.note && (
         <section className="space-y-1">

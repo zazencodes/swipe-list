@@ -4,6 +4,21 @@ All notable changes to Swipe List are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Browse the library by colour on the phone, in the Mac app and with `swipe search --colour`. Saved media shows its colours. For items you already have, run the [one-time backfill](docs/self-hosting.md#update).
+- Full page captures: desktop and mobile views, a scroll video and a ZIP of the page, saved as one item. Require one with the checkbox when adding a link or `swipe add --page-capture`.
+
+### Changed
+
+- The worker uses a browser of its own through [agent-browser](https://agent-browser.dev), in place of Codex's Chrome plugin, which no longer works from the command line ("The browser access host is unavailable"). Install agent-browser on the worker's Mac. Public media works without site logins ([guide](docs/self-hosting.md#9-run-the-worker)).
+- Instagram photos are saved as the original image files from the post.
+- Update the server before the worker: the new worker sends colours that an older server refuses.
+
+### Fixed
+
+- Filter chips in the Mac app line up in the middle of each row.
+
 ## [0.1.0] - 2026-11-24
 
 ### Added

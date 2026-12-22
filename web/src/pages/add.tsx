@@ -27,8 +27,9 @@ function LinkForm() {
   const [params] = useSearchParams();
   const [url, setUrl] = useState(params.get("url") ?? "");
   const [note, setNote] = useState(params.get("note") ?? "");
+  const [requirePageCapture, setRequirePageCapture] = useState(false);
   const [existing, setExisting] = useState<number | null>(null);
-  const add = useLibraryMutation((body: { url: string; note: string }) => postJson<ItemDetail>("/items", body), "Queued");
+  const add = useLibraryMutation((body: { url: string; note: string; require_page_capture: boolean }) => postJson<ItemDetail>("/items", body), "Queued");
 
   async function paste() {
     try {
@@ -42,7 +43,7 @@ function LinkForm() {
     e.preventDefault();
     setExisting(null);
     add.mutate(
-      { url: url.trim(), note: note.trim() },
+      { url: url.trim(), note: note.trim(), require_page_capture: requirePageCapture },
       {
         onSuccess: (item) => navigate(`/items/${item.id}`),
         onError: (error) => setExisting(error instanceof ApiError ? error.detail("item_id") : null),
@@ -62,7 +63,7 @@ function LinkForm() {
             required
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://x.com/..."
+            placeholder="https://…"
             className="h-10 text-base md:text-sm"
           />
           <Button type="button" variant="outline" className="h-10" onClick={() => void paste()}>
@@ -78,7 +79,17 @@ function LinkForm() {
           </p>
         )}
       </div>
-      <NoteField value={note} onChange={setNote} placeholder="What to pull and what you like about it, e.g. the second video, the glassy edges" />
+      <NoteField value={note} onChange={setNote} placeholder="What caught your eye? A page’s typography, a particular photo, the second video…" />
+      <div className="space-y-1">
+        <label className="flex min-h-8 w-fit cursor-pointer items-center gap-2 text-sm font-medium">
+          <input type="checkbox" checked={requirePageCapture} onChange={(e) => setRequirePageCapture(e.target.checked)}
+            aria-describedby="capture-help" className="size-4 accent-foreground" />
+          Require full page capture
+        </label>
+        <p id="capture-help" className="text-sm text-muted-foreground">
+          Save desktop and mobile views, a scroll video and a ZIP. Leave unchecked to let the worker choose.
+        </p>
+      </div>
       <Button type="submit" className="h-10 w-full" disabled={add.isPending || !url.trim()}>
         {add.isPending && <Loader2Icon className="animate-spin" />}
         Add to queue

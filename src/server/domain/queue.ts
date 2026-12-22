@@ -4,6 +4,7 @@
 // every worker call names it, so a stale worker can never overwrite a newer run.
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { COLOUR_NAMES } from "../../shared/colours.ts";
 import type { Db } from "../db.ts";
 import { AppError, invalid, notFound } from "../errors.ts";
 import type { Storage } from "../storage.ts";
@@ -29,7 +30,9 @@ export const UploadRequestSchema = z
   })
   .strict();
 
-const WORKER_ROLES = ["image", "video", "thumbnail", "screenshot"] as const;
+const WORKER_ROLES = ["image", "video", "thumbnail", "screenshot", "archive"] as const;
+
+const paletteSchema = z.partialRecord(z.enum(COLOUR_NAMES), z.string().regex(/^#[0-9a-f]{6}$/));
 
 export const CompleteSchema = z
   .object({
@@ -39,11 +42,13 @@ export const CompleteSchema = z
     tags: z.array(tag).max(20),
     author: z.string().trim().default(""),
     extracted_text: z.string().default(""),
+    upload_palettes: z.array(z.object({ asset_id: z.number().int(), palette: paletteSchema }).strict()).max(10).optional(),
     assets: z
       .array(
         z
           .object({
             key: z.string(),
+            palette: paletteSchema.optional(),
             role: z.enum(WORKER_ROLES),
             source_url: z.url().nullable().default(null),
             caption: z.string().trim().default(""),
@@ -87,8 +92,8 @@ export async function claim(db: Db, storage: Storage, actor: CredentialActor) {
   if (!item) return null;
   await db`delete from worker_uploads where item_id = ${item.id}`;
   await audit(db, actor, "claim", "item", item.id, { attempt: item.attempts });
-  const uploads = await db<AssetRow[]>`
-    select * from assets where item_id = ${item.id} and role = 'upload' order by position
+  const uploads = await db<Pick<AssetRow, "id" | "storage_key" | "content_type">[]>`
+    select id, storage_key, content_type from assets where item_id = ${item.id} and role = 'upload' order by position
   `;
   return {
     item,
@@ -157,6 +162,8 @@ export async function complete(db: Db, storage: Storage, actor: CredentialActor,
       const contentType = available.get(asset.key);
       if (!contentType) throw invalid("asset key is duplicated or was not issued to this run");
       available.delete(asset.key);
+      if ((asset.role === "archive") !== (contentType === "application/zip")) throw invalid("the archive role requires a ZIP file");
+      if (asset.role === "archive" && asset.palette) throw invalid("a ZIP file cannot have a palette");
       const snapshot = await storage.inspectUpload(asset.key);
       if (!snapshot) throw invalid("nothing was uploaded to the staging key");
       if (!Number.isSafeInteger(snapshot.size) || snapshot.size <= 0 || snapshot.size > MAX_ASSET_BYTES) {
@@ -170,15 +177,31 @@ export async function complete(db: Db, storage: Storage, actor: CredentialActor,
       copied.push(key);
       stored.push({ ...asset, key, size: snapshot.size, contentType });
     }
+    const archives = stored.filter((asset) => asset.role === "archive");
+    if ((item.require_page_capture || archives.length > 0) && (item.kind !== "link" || archives.length !== 1 ||
+        stored.filter((a) => a.role === "screenshot" && a.contentType.startsWith("image/")).length < 2 ||
+        !stored.some((a) => a.role === "video" && a.contentType.startsWith("video/")))) {
+      throw invalid("a page capture needs one ZIP, desktop and mobile screenshots, and a scroll video");
+    }
+    if (input.upload_palettes) {
+      const uploads = await db<{ id: number }[]>`select id from assets where item_id = ${itemId} and role = 'upload'`;
+      const palettes = new Map(input.upload_palettes.map((p) => [p.asset_id, p.palette]));
+      if (uploads.length !== input.upload_palettes.length || uploads.some((a) => !palettes.has(a.id))) {
+        throw invalid("provide one palette for each upload");
+      }
+      for (const upload of uploads) {
+        await db`update assets set palette = ${db.json(palettes.get(upload.id)!)} where id = ${upload.id}`;
+      }
+    }
     await db`delete from assets where item_id = ${itemId} and role <> 'upload'`;
     const [{ next } = { next: 0 }] = await db<{ next: number }[]>`
       select coalesce(max(position) + 1, 0)::int as next from assets where item_id = ${itemId}
     `;
     for (const [index, asset] of stored.entries()) {
       await db`
-        insert into assets (item_id, role, storage_key, content_type, size_bytes, source_url, caption, position)
+        insert into assets (item_id, role, storage_key, content_type, size_bytes, source_url, caption, position, palette)
         values (${itemId}, ${asset.role}, ${asset.key}, ${asset.contentType}, ${asset.size}, ${asset.source_url},
-          ${asset.caption}, ${next + index})
+          ${asset.caption}, ${next + index}, ${asset.palette ? db.json(asset.palette) : null})
       `;
     }
     const [row] = await db<ItemRow[]>`

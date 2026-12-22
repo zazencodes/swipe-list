@@ -5,11 +5,13 @@
 //
 // Codex decides what to pull (src/worker/instructions.md). This script owns
 // everything that must be exact: the claim, the file checks, uploads and status.
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 import { z } from "zod";
+import type { Palette } from "../shared/colours.ts";
 import { ApiError, loadConfig, request, type Config } from "../client/api.ts";
 import {
   appendPrivateLog,
@@ -27,9 +29,12 @@ import {
   type RunDir,
   type VerifiedFile,
 } from "./files.ts";
+import { extractPalette } from "./palette.ts";
 
 const WORK_ROOT = path.join(os.homedir(), ".swipe-list", "work");
 const HERE = import.meta.dirname;
+/** The worker's own browser, driven by Codex through agent-browser. scripts/browser.sh opens the same one to sign in. */
+const BROWSER_ENV = { AGENT_BROWSER_SESSION: "swipe-list", AGENT_BROWSER_PROFILE: path.join(os.homedir(), ".swipe-list", "chrome") };
 /** Kept under the server's 45-minute lease. */
 const CODEX_TIMEOUT_MS = 30 * 60 * 1000;
 const MAX_ITEMS_PER_RUN = 20;
@@ -55,7 +60,7 @@ const Manifest = z.object({
   assets: z.array(
     z.object({
       file: z.string(),
-      role: z.enum(["image", "video", "thumbnail", "screenshot"]),
+      role: z.enum(["image", "video", "thumbnail", "screenshot", "archive"]),
       source_url: z.string(),
       caption: z.string(),
     }),
@@ -65,7 +70,7 @@ type Manifest = z.infer<typeof Manifest>;
 
 interface Claim {
   run_id: string;
-  item: { id: number; kind: "link" | "upload"; url: string | null; note: string };
+  item: { id: number; kind: "link" | "upload"; url: string | null; note: string; require_page_capture: boolean };
   uploads: { asset_id: number; filename: string; url: string }[];
 }
 
@@ -78,7 +83,7 @@ function runCodex(run: RunDir, prompt: string, images: string[]): Promise<void> 
     "--cd", run.job,
     "--skip-git-repo-check",
     "--ephemeral",
-    // Full access: Codex drives the owner's real Chrome, which a sandboxed run cannot reach.
+    // Full access: a sandboxed run cannot drive the worker's browser.
     "--sandbox", "danger-full-access",
     "-c", "approval_policy=\"never\"",
     "--output-schema", path.join(HERE, "manifest.schema.json"),
@@ -90,7 +95,7 @@ function runCodex(run: RunDir, prompt: string, images: string[]): Promise<void> 
     const child = spawn("codex", args, {
       cwd: run.job,
       stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, SWIPE_TOOLS: path.join(HERE, "tools") },
+      env: { ...process.env, ...BROWSER_ENV, SWIPE_TOOLS: path.join(HERE, "tools") },
     });
     let output = "";
     const keep = (chunk: Buffer) => {
@@ -155,6 +160,15 @@ async function put(url: string, file: VerifiedFile, number: number) {
   await assertUnchanged(file, number);
 }
 
+/** The colours of one file, by a name the API may see (`file 2`, `upload 1`). FFmpeg's own words stay local. */
+async function paletteOf(file: string, name: string): Promise<Palette> {
+  try {
+    return await extractPalette(file);
+  } catch (error) {
+    throw new RunFailure(`the colours of ${name} could not be read`, (error as Error).message);
+  }
+}
+
 async function processItem(config: Config, claim: Claim, run: RunDir) {
   const { item, run_id } = claim;
   const images: string[] = [];
@@ -170,11 +184,16 @@ async function processItem(config: Config, claim: Claim, run: RunDir) {
     "## Existing tags",
     tags.length ? tags.map((t) => t.tag).join(", ") : "(none yet)",
     "## The item",
-    JSON.stringify({ kind: item.kind, url: item.url, note: item.note, uploads: images.map((f) => path.relative(run.job, f)) }, null, 2),
+    JSON.stringify({ kind: item.kind, url: item.url, note: item.note, require_page_capture: item.require_page_capture, uploads: images.map((f) => path.relative(run.job, f)) }, null, 2),
   ].join("\n\n");
 
   log(`item ${item.id}: running codex in ${run.job}`);
-  await runCodex(run, prompt, images);
+  try {
+    await runCodex(run, prompt, images);
+  } finally {
+    // Each item starts with a fresh browser; the profile keeps its sign-ins.
+    await promisify(execFile)("agent-browser", ["close"], { env: { ...process.env, ...BROWSER_ENV } });
+  }
   const manifest = await readManifest(run);
   if (manifest.status === "failed") {
     const kind = manifest.error_kind === "none" ? "other" : manifest.error_kind;
@@ -183,7 +202,15 @@ async function processItem(config: Config, claim: Claim, run: RunDir) {
 
   const files = await openListedFiles(run.job, manifest.assets.map((asset) => asset.file));
   const keys: string[] = [];
+  const palettes: (Palette | undefined)[] = [];
+  const uploadPalettes: { asset_id: number; palette: Palette }[] = [];
   try {
+    for (const [index, file] of files.entries()) {
+      palettes.push(file.contentType === "application/zip" ? undefined : await paletteOf(file.path, `file ${index + 1}`));
+    }
+    for (const [index, file] of images.entries()) {
+      uploadPalettes.push({ asset_id: claim.uploads[index]!.asset_id, palette: await paletteOf(file, `upload ${index + 1}`) });
+    }
     if (files.length) {
       const { uploads } = await request<{ uploads: { key: string; url: string }[] }>(config, "POST", `/items/${item.id}/uploads`, {
         json: { run_id, files: files.map((f) => ({ name: f.name, content_type: f.contentType })) },
@@ -204,8 +231,10 @@ async function processItem(config: Config, claim: Claim, run: RunDir) {
       tags: manifest.tags,
       author: manifest.author,
       extracted_text: manifest.extracted_text,
+      upload_palettes: uploadPalettes,
       assets: manifest.assets.map((asset, index) => ({
         key: keys[index],
+        palette: palettes[index],
         role: asset.role,
         source_url: asset.source_url || null,
         caption: asset.caption,

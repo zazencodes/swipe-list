@@ -86,6 +86,7 @@ private struct LinkForm: View {
     @Environment(AppModel.self) private var model
     @State private var url = ""
     @State private var note = ""
+    @State private var requirePageCapture = false
     @State private var busy = false
     @State private var error: String?
     @State private var existing: Int?
@@ -116,6 +117,13 @@ private struct LinkForm: View {
                 }
             }
             NoteField(text: $note, placeholder: "What to pull and what you like about it, e.g. the second video, the glassy edges")
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Require full page capture", isOn: $requirePageCapture)
+                    .toggleStyle(.checkbox)
+                Text("Save desktop and mobile views, a scroll video and a ZIP. Leave unchecked to let the worker choose.")
+                    .font(.plex(12))
+                    .foregroundStyle(Palette.mutedForeground)
+            }
             if let error, existing == nil {
                 ErrorBox(title: "Could not add this link", message: error)
             }
@@ -129,7 +137,7 @@ private struct LinkForm: View {
             .keyboardShortcut(.return, modifiers: .command)
             .disabled(busy || url.trimmingCharacters(in: .whitespaces).isEmpty)
             .accessibilityLabel("Add to queue")
-            Text("⌘↩ adds it. The worker on your Mac pulls it within 5 minutes.")
+            Text("⌘↩ adds it. The worker on your Mac pulls its media.")
                 .font(.plex(12))
                 .foregroundStyle(Palette.mutedForeground)
         }
@@ -137,6 +145,7 @@ private struct LinkForm: View {
             if let prefill = model.addPrefill {
                 url = prefill.url
                 note = prefill.note
+                requirePageCapture = false
                 model.addPrefill = nil
             }
             urlFocused = url.isEmpty
@@ -145,6 +154,7 @@ private struct LinkForm: View {
             if let prefill = model.addPrefill {
                 url = prefill.url
                 note = prefill.note
+                requirePageCapture = false
                 model.addPrefill = nil
             }
         }
@@ -164,9 +174,12 @@ private struct LinkForm: View {
         existing = nil
         Task {
             do {
-                let created = try await api.addLink(url: link, note: note.trimmingCharacters(in: .whitespacesAndNewlines))
+                let created = try await api.addLink(
+                    url: link, note: note.trimmingCharacters(in: .whitespacesAndNewlines), requirePageCapture: requirePageCapture
+                )
                 url = ""
                 note = ""
+                requirePageCapture = false
                 model.didChange()
                 model.open(created.id)
             } catch let failure as APIError {

@@ -57,15 +57,17 @@ public struct ItemFilter: Hashable, Sendable {
     public var q: String?
     public var status: ItemStatus?
     public var tag: String?
+    public var colour: ColourFamily?
     public var media: AssetRole?
     public var limit: Int?
     public var offset: Int?
 
-    public init(q: String? = nil, status: ItemStatus? = nil, tag: String? = nil, media: AssetRole? = nil, limit: Int? = nil, offset: Int? = nil) {
+    public init(q: String? = nil, status: ItemStatus? = nil, tag: String? = nil, media: AssetRole? = nil, colour: ColourFamily? = nil, limit: Int? = nil, offset: Int? = nil) {
         self.q = q
         self.status = status
         self.tag = tag
         self.media = media
+        self.colour = colour
         self.limit = limit
         self.offset = offset
     }
@@ -79,6 +81,7 @@ public struct ItemFilter: Hashable, Sendable {
         add("status", status?.rawValue)
         add("tag", tag)
         add("media", media?.rawValue)
+        add("colour", colour?.rawValue)
         add("limit", limit.map(String.init))
         add("offset", offset.map(String.init))
         return items
@@ -186,8 +189,8 @@ public struct SwipeAPI: Sendable {
 
     // MARK: Writes. Each create queues an item for the worker.
 
-    public func addLink(url: String, note: String) async throws -> CreatedItem {
-        let body = try JSONSerialization.data(withJSONObject: ["url": url, "note": note])
+    public func addLink(url: String, note: String, requirePageCapture: Bool = false) async throws -> CreatedItem {
+        let body = try JSONSerialization.data(withJSONObject: ["url": url, "note": note, "require_page_capture": requirePageCapture])
         return try await send("POST", "/items", body: body, contentType: "application/json", as: CreatedItem.self)
     }
 

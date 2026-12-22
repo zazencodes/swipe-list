@@ -10,6 +10,7 @@ struct ItemDetailView: View {
     @State private var item: ItemDetail?
     @State private var error: String?
     @State private var actionError: String?
+    @State private var selectedView = 0
     @State private var working = false
     @State private var confirmingDelete = false
 
@@ -87,10 +88,28 @@ struct ItemDetailView: View {
 
         if !item.assets.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
-                ForEach(item.shownAssets) { asset in
+                let archive = item.assets.first { $0.role == .archive }
+                let views = item.shownAssets.filter { $0.role != .archive }
+                let index = views.indices.contains(selectedView) ? selectedView : 0
+                if let archive {
+                    HStack {
+                        Eyebrow("Page capture")
+                        Spacer()
+                        Button { NSWorkspace.shared.open(archive.url) } label: {
+                            Label("Download ZIP", systemImage: "arrow.down.circle")
+                        }
+                        .buttonStyle(.swipe())
+                    }
+                    Picker("Captured view", selection: $selectedView) {
+                        ForEach(views.indices, id: \.self) { i in
+                            Text(views[i].caption.isEmpty ? "View \(i + 1)" : views[i].caption).tag(i)
+                        }
+                    }
+                }
+                ForEach(archive == nil ? views : Array(views.dropFirst(index).prefix(1))) { asset in
                     VStack(alignment: .leading, spacing: 6) {
                         if asset.isVideo {
-                            VideoAsset(video: asset, poster: item.poster(for: asset))
+                            VideoAsset(video: asset, poster: item.poster(for: asset) ?? (archive == nil ? nil : views.first { $0.role == .screenshot }))
                         } else {
                             Button { NSWorkspace.shared.open(asset.url) } label: {
                                 AssetImage(asset: asset)
@@ -101,6 +120,25 @@ struct ItemDetailView: View {
                             .help("Open the full image in your browser")
                             .accessibilityLabel(asset.caption.isEmpty ? "Image" : "Image: \(asset.caption)")
                             .accessibilityHint("Opens the full image in your browser")
+                        }
+                        if let palette = asset.palette, !palette.isEmpty {
+                            FlowLayout(spacing: 6) {
+                                ForEach(ColourFamily.allCases, id: \.self) { family in
+                                    if let hex = palette[family.rawValue], let rgb = UInt32(hex.dropFirst(), radix: 16) {
+                                        Chip(name: "Browse \(family.rawValue), \(hex)", active: false) {
+                                            model.showColour(family)
+                                        } label: {
+                                            HStack(spacing: 5) {
+                                                Circle().fill(Color(nsColor: Palette.rgb(rgb)))
+                                                    .overlay(Circle().strokeBorder(Palette.border))
+                                                    .frame(width: 12, height: 12)
+                                                Text(hex).font(.plexMono(11))
+                                            }
+                                        }
+                                        .help("Browse \(family.rawValue)")
+                                    }
+                                }
+                            }
                         }
                         if !asset.caption.isEmpty {
                             Text(asset.caption).font(.plex(12)).foregroundStyle(Palette.mutedForeground).textSelection(.enabled)

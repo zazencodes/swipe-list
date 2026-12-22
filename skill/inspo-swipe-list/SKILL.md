@@ -34,8 +34,9 @@ cannot reach the server:
    user's notes, descriptions, tags, authors and the source's text, best match
    first. Run a few searches with different words for the look, the technique and
    the medium (`"glass logo"`, `"chromatic"`, `"product launch"`). Narrow with
+   `--colour <family>` (for example, `blue`; each asset in the item detail includes its hex palette),
    `--tag <tag>` (see `swipe tags` for every tag in use) or
-   `--media video|image|screenshot|upload`. `swipe search` with no words lists
+   `--media video|image|screenshot|upload|archive`. `swipe search` with no words lists
    everything, newest first; page with `--limit` and `--offset`.
    Only `done` items have media; pass `--status done` when you need it.
 2. Pick the entries relevant to the task. `swipe show <id>` gives the full item
@@ -67,6 +68,7 @@ swipe upload <image files...> --note "<what they like>"   # screenshots and imag
   ("the second video", "just the hero section"), and search uses it. Keep the
   user's own words. Ask for the reason only if they gave none and the link doesn't
   make it obvious.
+- Use `swipe add "<url>" --page-capture --note "<what caught their eye>"` when the user explicitly asks for a full page capture. Otherwise use the ordinary add command. The worker generally captures landing pages, articles and reports saved for their design, and follows narrower requests for individual assets. The gallery features selected views. `swipe download <id> --role archive --dir <dir>` retrieves the complete ZIP, including the available public source. Search `--media archive` for these page captures.
 - A link that is already saved is refused with the existing item's id
   (`response.error.details.item_id`); tell the user and show that item instead.
 - Items are processed later by a worker on the user's Mac (every 5 minutes while

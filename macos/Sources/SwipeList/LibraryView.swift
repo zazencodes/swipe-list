@@ -14,6 +14,7 @@ struct LibraryView: View {
         let query: String
         let media: AssetRole?
         let tag: String?
+        let colour: ColourFamily?
         let changes: Int
     }
 
@@ -40,7 +41,7 @@ struct LibraryView: View {
             try? await Task.sleep(for: .milliseconds(300))
             if !Task.isCancelled { library.commitSearch() }
         }
-        .task(id: LoadKey(query: library.query, media: library.media, tag: library.tag, changes: model.changes)) {
+        .task(id: LoadKey(query: library.query, media: library.media, tag: library.tag, colour: library.colour, changes: model.changes)) {
             guard let api = model.api else { return }
             await library.reload(api)
         }
@@ -57,6 +58,28 @@ struct LibraryView: View {
             HStack(spacing: 8) {
                 ForEach(mediaFilters, id: \.1) { role, label in
                     Chip(name: "Show \(label)", active: library.media == role) { library.media = role } label: { Text(label) }
+                }
+            }
+            Eyebrow(library.colour.map { "Colour · \($0.rawValue)" } ?? "Colour")
+            FlowLayout(spacing: 4) {
+                Chip(name: "All colours", active: library.colour == nil) { library.colour = nil } label: { Text("All colours") }
+                ForEach(ColourFamily.allCases, id: \.self) { family in
+                    let selected = library.colour == family
+                    Button {
+                        library.colour = selected ? nil : family
+                    } label: {
+                        Circle().fill(family.swatch)
+                            .overlay(Circle().strokeBorder(Palette.border))
+                            .frame(width: 20, height: 20)
+                            .frame(width: 26, height: 26)
+                            .overlay { if selected { Circle().strokeBorder(Palette.foreground, lineWidth: 2) } }
+                            .frame(width: 30, height: 30)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(family.rawValue.capitalized)
+                    .accessibilityLabel(family.rawValue.capitalized)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
             if !library.tags.isEmpty || library.tag != nil {
@@ -211,6 +234,7 @@ struct ItemCard: View {
 
     private var meta: String {
         let source = item.kind == .upload ? "upload" : item.site
+        if item.media["archive"] != nil { return "\(source) · Page capture" }
         return item.author.isEmpty ? source : "\(source) · \(item.author)"
     }
 }

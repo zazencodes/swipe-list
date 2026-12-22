@@ -22,6 +22,7 @@ export function matchesMediaType(prefix: Uint8Array, type: string): boolean {
       if (brands.some((b) => b === "avif" || b === "avis")) return type === "image/avif";
       return type === "video/mp4" && brands.some((b) => /^(?:iso[m2-9]|mp4[12]|avc1|M4V |dash|MSNV)$/.test(b));
     }
+    case "application/zip": return bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
     default: return false;
   }
 }
