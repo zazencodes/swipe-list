@@ -71,8 +71,9 @@ swipe upload <image files...> --note "<what they like>"   # screenshots and imag
 - Use `swipe add "<url>" --page-capture --note "<what caught their eye>"` when the user explicitly asks for a full page capture. Otherwise use the ordinary add command. The worker generally captures landing pages, articles and reports saved for their design, and follows narrower requests for individual assets. The gallery features selected views. `swipe download <id> --role archive --dir <dir>` retrieves the complete ZIP, including the available public source. Search `--media archive` for these page captures.
 - A link that is already saved is refused with the existing item's id
   (`response.error.details.item_id`); tell the user and show that item instead.
-- Items are processed later by a worker on the user's Mac (every 5 minutes while
-  it is awake). The command returns right away with `"status": "queued"`; don't
+- A worker on the user's Mac processes items. It checks every 5 minutes while the Mac
+  is awake. Where `~/.config/swipe/start-worker` is set up, adding, uploading or
+  retrying starts it right away. The command returns right away with `"status": "queued"`; don't
   wait for it. `swipe show <id>` shows progress: `queued`, `processing`, `done`,
   or `failed` with the reason in `last_error`.
 - `swipe retry <id>` queues a failed item again, or pulls a done item again, for

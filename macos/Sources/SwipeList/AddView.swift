@@ -180,7 +180,7 @@ private struct LinkForm: View {
                 url = ""
                 note = ""
                 requirePageCapture = false
-                model.didChange()
+                model.didQueue()
                 model.open(created.id)
             } catch let failure as APIError {
                 existing = failure.existingItemID
@@ -334,7 +334,7 @@ private struct UploadForm: View {
                 let created = try await api.upload(files: images.map(\.file), note: note.trimmingCharacters(in: .whitespacesAndNewlines))
                 images = []
                 note = ""
-                model.didChange()
+                model.didQueue()
                 model.open(created.id)
             } catch {
                 self.error = error.localizedDescription

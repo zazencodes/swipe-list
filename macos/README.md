@@ -35,4 +35,6 @@ The app checks the credential with the server and keeps it in your login Keychai
 
 `swipelist://add?url=<link>&note=<text>` opens the add form filled in, for share shortcuts. The theme (System, Light, Dark) is in the account menu.
 
+To have items pulled right away, link the worker's start script to `~/.config/swipe/start-worker` ([guide](../docs/self-hosting.md#start-the-worker-right-away-optional)). The app runs it after every add, upload and retry.
+
 Fonts: IBM Plex Sans and Mono, under the SIL Open Font License (`Resources/Fonts/OFL.txt`).

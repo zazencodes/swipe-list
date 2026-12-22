@@ -37,7 +37,8 @@ tells you which saved references it drew on.
   filled in, for share-sheet shortcuts. It is reachable only on your tailnet
   (Tailscale), and only your email can sign in.
 - **Worker:** runs on your Mac every 5 minutes (through
-  [Koyomi](https://github.com/zazencodes/koyomi)). X posts go through a small
+  [Koyomi](https://github.com/zazencodes/koyomi)), and can start
+  [as soon as you add something](docs/self-hosting.md#start-the-worker-right-away-optional). X posts go through a small
   script that reads the public fxtwitter API; everything else goes through a
   Chrome of the worker's own, driven by Codex with
   [agent-browser](https://agent-browser.dev). Public content is retrieved anonymously. Codex decides what to pull and writes

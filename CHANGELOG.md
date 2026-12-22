@@ -6,6 +6,7 @@ All notable changes to Swipe List are documented here. The format follows [Keep 
 
 ### Added
 
+- Items can start processing as soon as you add, upload or retry them from the `swipe` CLI or the Mac app, once you link `~/.config/swipe/start-worker` ([guide](docs/self-hosting.md#start-the-worker-right-away-optional)).
 - Browse the library by colour on the phone, in the Mac app and with `swipe search --colour`. Saved media shows its colours. For items you already have, run the [one-time backfill](docs/self-hosting.md#update).
 - Full page captures: desktop and mobile views, a scroll video and a ZIP of the page, saved as one item. Require one with the checkbox when adding a link or `swipe add --page-capture`.
 

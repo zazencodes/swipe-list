@@ -244,6 +244,21 @@ a run with nothing queued is one HTTP call. When an item fails the run exits 1,
 so Koyomi alerts you. Read the reason with `swipe search --status failed`, then
 `swipe retry <id>`. For a failed item, read the local diagnostics in `~/.swipe-list/work/<item>-<run>/`. The agent’s input and output files are in its `job/` subdirectory.
 
+### Start the worker right away (optional)
+
+The `swipe` CLI and the Mac app run `~/.config/swipe/start-worker`, if it exists, after
+every add, upload and retry. Link the script that starts the Koyomi job:
+
+```sh
+ln -s ~/swipe-list/scripts/start-worker.sh ~/.config/swipe/start-worker
+```
+
+Do this in the account you add items from. Its own Koyomi (`~/.local/bin/koyomi`) must be able to
+run the job, so check `koyomi show swipe-list-worker` there first. In the worker's own
+account, `swipe` holds the worker's credential, which cannot add items; the Mac app can
+sign in there with its own `--allow-submit` credential. Items from the phone wait for
+the next 5-minute check.
+
 ## 10. Install the Mac app
 
 ```sh

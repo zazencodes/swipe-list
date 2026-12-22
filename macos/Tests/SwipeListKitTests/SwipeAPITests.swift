@@ -197,3 +197,29 @@ let detailJSON = """
         #expect(throws: APIError.self) { try SwipeCLIConfig.load(from: file) }
     }
 }
+
+@Suite struct WorkerStarterTests {
+    @Test func runsTheExecutableAndReportsFailure() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("start-worker")
+        try await WorkerStarter.start(file)
+
+        func write(_ script: String) throws {
+            try Data("#!/bin/sh\n\(script)\n".utf8).write(to: file)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        }
+        let ran = dir.appendingPathComponent("ran")
+        try write("touch '\(ran.path)'")
+        try await WorkerStarter.start(file)
+        #expect(FileManager.default.fileExists(atPath: ran.path))
+
+        try write("echo 'no such job' >&2; exit 1")
+        await #expect(throws: APIError.self) { try await WorkerStarter.start(file) }
+
+        let dangling = dir.appendingPathComponent("dangling")
+        try FileManager.default.createSymbolicLink(at: dangling, withDestinationURL: dir.appendingPathComponent("gone"))
+        await #expect(throws: APIError.self) { try await WorkerStarter.start(dangling) }
+    }
+}

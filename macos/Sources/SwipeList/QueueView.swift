@@ -128,7 +128,7 @@ private struct QueueRow: View {
         Task {
             do {
                 try await api.retry(item.id)
-                model.didChange()
+                model.didQueue()
             } catch {
                 retryError = error.localizedDescription
             }

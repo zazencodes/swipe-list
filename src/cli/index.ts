@@ -12,12 +12,19 @@ import { pipeline } from "node:stream/promises";
 import { Command, Option } from "commander";
 import { version } from "../../package.json";
 import { ApiError, CONFIG_PATH, loadConfig, request, serverOrigin, type Config, type Query } from "../client/api.ts";
+import { startWorker } from "../client/start-worker.ts";
 
 const call = async (method: string, route: string, opts: { query?: Query; json?: unknown; form?: FormData } = {}) =>
   request(await loadConfig(), method, route, opts);
 
 function print(value: unknown) {
   if (value !== null && value !== undefined) process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
+}
+
+/** Prints the queued item, then starts the worker if it runs on this machine. */
+async function queued(item: unknown) {
+  print(item);
+  await startWorker();
 }
 
 async function readStdin(): Promise<string> {
@@ -103,7 +110,7 @@ program
   .description("queue a link; the worker on your Mac pulls its media and describes it")
   .option("--note <text>", "what to pull and what you like about it, in your words")
   .option("--page-capture", "require desktop and mobile screenshots, a scroll video and the capture ZIP")
-  .action(async (url, o) => print(await call("POST", "/items", { json: { url, note: o.note ?? "", require_page_capture: o.pageCapture } })));
+  .action(async (url, o) => queued(await call("POST", "/items", { json: { url, note: o.note ?? "", require_page_capture: o.pageCapture } })));
 
 program
   .command("upload <files...>")
@@ -120,7 +127,7 @@ program
       form.append("file", new Blob([bytes], { type }), path.basename(file));
     }
     if (o.note) form.append("note", o.note);
-    print(await call("POST", "/items/upload", { form }));
+    await queued(await call("POST", "/items/upload", { form }));
   });
 
 program
@@ -160,7 +167,7 @@ program
     print({ item_id: Number(id), saved });
   });
 
-program.command("retry <id>").description("queue a done or failed item to be processed again").action(async (id) => print(await call("POST", `/items/${id}/retry`)));
+program.command("retry <id>").description("queue a done or failed item to be processed again").action(async (id) => queued(await call("POST", `/items/${id}/retry`)));
 
 program
   .command("delete <id>")

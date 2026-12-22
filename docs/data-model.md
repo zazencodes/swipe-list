@@ -74,7 +74,9 @@ earlier runs of a reprocessed item, and from deleted items never stay behind.
 The queue is the `items` table; there is no separate queue service.
 
 1. Adding a link or an upload inserts an item with `status = queued`.
-2. The worker on the owner's Mac (Koyomi job `swipe-list-worker`, every 5 minutes) calls
+2. The worker on the owner's Mac (Koyomi job `swipe-list-worker`, every 5 minutes, and
+   right after the CLI or Mac app queues something where
+   `~/.config/swipe/start-worker` is set up) calls
    `POST /queue/claim`. The oldest queued item becomes `processing` with a new
    `run_id` and a 45-minute lease. `for update skip locked` keeps two workers from
    claiming the same item.

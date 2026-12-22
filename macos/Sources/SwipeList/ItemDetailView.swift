@@ -215,7 +215,7 @@ struct ItemDetailView: View {
     private func retry() {
         perform { api in
             try await api.retry(itemID)
-            model.didChange()
+            model.didQueue()
         }
     }
 

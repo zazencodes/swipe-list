@@ -285,6 +285,18 @@ enum ThemeChoice: String, CaseIterable, Identifiable {
         Task { await refreshCounts() }
     }
 
+    /// After an add, upload or retry: refreshes the screens and starts the worker if it runs on this Mac.
+    func didQueue() {
+        didChange()
+        Task {
+            do {
+                try await WorkerStarter.start()
+            } catch {
+                NSAlert(error: error).runModal()
+            }
+        }
+    }
+
     func refreshCounts() async {
         guard let api else { return }
         do {
